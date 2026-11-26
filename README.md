@@ -66,3 +66,17 @@ API contracts are important because they communicate the behavior of a REST API.
   - Replaced `spring-boot-starter` and `spring-boot-starter-jackson` with `spring-boot-starter-webmvc`, which includes both transitively.
   - Replaced `spring-boot-starter-test` with `spring-boot-starter-webmvc-test`. It brings in the standard test libraries and MVC testing support, including `spring-boot-resttestclient`, which provides `@AutoConfigureTestRestTemplate` and `TestRestTemplate`.
   - Added `spring-boot-starter-restclient` in test scope because `TestRestTemplate` autoconfiguration also requires `RestTemplateBuilder`, provided by this starter.
+
+## Commit details of: SPGCS-99999: add H2 for Cash Card storage and Spring Data JDBC for database access
+- `pom.xml`
+  - Added `h2` as the runtime database and `spring-boot-starter-data-jdbc` for Spring Data JDBC repository support.
+- `src/main/resources/schema.sql`
+  - Created the `cash_card` table with an identity primary key and required amount column.
+- `src/test/resources/data.sql`
+  - Added a sample Cash Card row (ID `99`, amount `123.45`) for tests.
+- `src/main/java/example/cashcard/CashCardRepository.java`
+  - Extended `CrudRepository<CashCard, Long>` to provide database-backed lookup operations.
+- `src/main/java/example/cashcard/CashCard.java`
+  - Marked the `id` record component with Spring Data's `@Id` so it maps to the database primary key.
+- `src/main/java/example/cashcard/CashCardController.java`
+  - Replaced the hard-coded Cash Card response with a repository lookup; returns `404 Not Found` when the requested ID is absent.
