@@ -80,3 +80,10 @@ API contracts are important because they communicate the behavior of a REST API.
   - Marked the `id` record component with Spring Data's `@Id` so it maps to the database primary key.
 - `src/main/java/example/cashcard/CashCardController.java`
   - Replaced the hard-coded Cash Card response with a repository lookup; returns `404 Not Found` when the requested ID is absent.
+
+## Commit details of: SPGCS-99999: add CashCard creation POST endpoint and POST test
+- `src/main/java/example/cashcard/CashCardController.java`
+  - Added `POST /cashcards` to save a Cash Card using the repository.
+  - Returns `201 Created` with a `Location` header pointing to the newly created Cash Card.
+- `src/test/java/example/cashcard/CashCardApplicationTests.java`
+  - Added a POST test that creates a Cash Card, follows the returned `Location`, and verifies the saved card's ID and amount.
