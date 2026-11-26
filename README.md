@@ -39,3 +39,16 @@ Example Response Body:
 
 Why Are API Contracts Important? 
 API contracts are important because they communicate the behavior of a REST API. They provide specific details about the data being serialized (or deserialized) for each command and parameter being exchanged.
+
+## Commit details of: SPGCS-99999: add CashCard model, json serialization and deserialization tests
+- `src/main/java/example/cashcard/CashCard.java`
+  - Added the `CashCard` record with `id` and `amount` fields.
+- `src/test/java/example/cashcard/CashCardJsonTest.java`
+  - Added JSON serialization and deserialization tests using `@JsonTest` and `JacksonTester`. 
+  - The `@JsonTest` annotation marks the CashCardJsonTest as a test class which uses the Jackson framework (which is included as part of Spring). This provides extensive JSON testing and parsing support. It also establishes all the related behavior to test JSON objects.
+  - Autowired `JacksonTester` as it is a convenience wrapper to the Jackson JSON parsing library. It handles serialization and deserialization of JSON objects.
+  - Imported AssertJ's `assertThat` to write fluent assertions that verify the serialized and deserialized JSON.
+- `src/test/resources/example/cashcard/expected.json`
+  - Added the expected JSON fixture used by the serialization test.
+- `pom.xml`
+  - Added `spring-boot-starter-jackson` to provide Jackson support.
