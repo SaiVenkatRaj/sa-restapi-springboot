@@ -52,3 +52,17 @@ API contracts are important because they communicate the behavior of a REST API.
   - Added the expected JSON fixture used by the serialization test.
 - `pom.xml`
   - Added `spring-boot-starter-jackson` to provide Jackson support.
+
+## Commit details of: SPGCS-99999: add CashCard Controller, and GET endpoint tests in test class
+- `src/main/java/example/cashcard/CashCardController.java`
+  - Added `GET /cashcards/{requestedId}`. It returns the Cash Card with ID `99`, or `404 Not Found` for an unknown ID.
+- `src/test/java/example/cashcard/CashCardApplicationTests.java`
+  - Added tests for the `GET /cashcards/{requestedId}` endpoint's JSON response and not-found behavior.
+  - @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT) starts the application on a random port and and make it available for our test to perform requests to it.
+  - @AutoConfigureTestRestTemplate: As of Spring Boot 4, `TestRestTemplate` is no longer registered automatically by `@SpringBootTest`, so we add this annotation to have one injected. Its underlying `RestTemplateBuilder` support is provided by the `spring-boot-starter-restclient` test dependency in `pom.xml`.
+  - `TestRestTemplate` is used to make HTTP requests.
+- `pom.xml`
+  - Added `spring-boot-starter-webmvc` for the MVC application and `spring-boot-starter-webmvc-test` for MVC testing.
+  - Replaced `spring-boot-starter` and `spring-boot-starter-jackson` with `spring-boot-starter-webmvc`, which includes both transitively.
+  - Replaced `spring-boot-starter-test` with `spring-boot-starter-webmvc-test`. It brings in the standard test libraries and MVC testing support, including `spring-boot-resttestclient`, which provides `@AutoConfigureTestRestTemplate` and `TestRestTemplate`.
+  - Added `spring-boot-starter-restclient` in test scope because `TestRestTemplate` autoconfiguration also requires `RestTemplateBuilder`, provided by this starter.
