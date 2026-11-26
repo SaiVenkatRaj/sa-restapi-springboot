@@ -1,5 +1,7 @@
 package example.cashcard;
 
+import org.assertj.core.util.Arrays;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.json.JsonTest;
@@ -15,11 +17,24 @@ class CashCardJsonTest {
     @Autowired
     private JacksonTester<CashCard> jacksonTester;
 
+    @Autowired
+    private JacksonTester<CashCard[]> jacksonTesterList;
+
+    private CashCard[] cashCards;
+
+    @BeforeEach
+    void setup() {
+        cashCards = Arrays.array(
+                new CashCard(99L, 123.45),
+                new CashCard(100L, 1.00),
+                new CashCard(101L, 150.00));
+    }
+
     @Test
     void cashCardSerializationTest() throws IOException {
-        CashCard cashCard = new CashCard(99L, 123.45);
+        CashCard cashCard = cashCards[0];
 
-        assertThat(jacksonTester.write(cashCard)).isStrictlyEqualToJson("expected.json");
+        assertThat(jacksonTester.write(cashCard)).isStrictlyEqualToJson("single.json");
 
         assertThat(jacksonTester.write(cashCard)).hasJsonPathNumberValue("@.id");
         assertThat(jacksonTester.write(cashCard)).extractingJsonPathNumberValue("@.id").isEqualTo(99);
@@ -40,6 +55,23 @@ class CashCardJsonTest {
         assertThat(jacksonTester.parse(expected)).isEqualTo(new CashCard(99L, 123.45));
         assertThat(jacksonTester.parseObject(expected).id()).isEqualTo(99);
         assertThat(jacksonTester.parseObject(expected).amount()).isEqualTo(123.45);
+    }
+
+    @Test
+    void cashCardListSerializationTest() throws IOException {
+        assertThat(jacksonTesterList.write(cashCards)).isStrictlyEqualToJson("list.json");
+    }
+
+    @Test
+    void cashCardListDeserializationTest() throws IOException {
+        String expected="""
+         [
+            { "id": 99, "amount": 123.45 },
+            { "id": 100, "amount": 1.00 },
+            { "id": 101, "amount": 150.00 }
+         ]
+         """;
+        assertThat(jacksonTesterList.parse(expected)).isEqualTo(cashCards);
     }
 }
 

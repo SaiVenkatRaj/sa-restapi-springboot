@@ -48,7 +48,7 @@ API contracts are important because they communicate the behavior of a REST API.
   - The `@JsonTest` annotation marks the CashCardJsonTest as a test class which uses the Jackson framework (which is included as part of Spring). This provides extensive JSON testing and parsing support. It also establishes all the related behavior to test JSON objects.
   - Autowired `JacksonTester` as it is a convenience wrapper to the Jackson JSON parsing library. It handles serialization and deserialization of JSON objects.
   - Imported AssertJ's `assertThat` to write fluent assertions that verify the serialized and deserialized JSON.
-- `src/test/resources/example/cashcard/expected.json`
+- `src/test/resources/example/cashcard/single.json`
   - Added the expected JSON fixture used by the serialization test.
 - `pom.xml`
   - Added `spring-boot-starter-jackson` to provide Jackson support.
@@ -87,3 +87,20 @@ API contracts are important because they communicate the behavior of a REST API.
   - Returns `201 Created` with a `Location` header pointing to the newly created Cash Card.
 - `src/test/java/example/cashcard/CashCardApplicationTests.java`
   - Added a POST test that creates a Cash Card, follows the returned `Location`, and verifies the saved card's ID and amount.
+
+## Commit details of: SPGCS-99999: add paginated & sorted Cash Card listing GET endpoint, and it's tests
+- `src/main/java/example/cashcard/CashCardController.java`
+  - Added `GET /cashcards` with page and size parameters, optional sorting, and ascending amount as the default sort.
+  - Returns the content of the requested page as a JSON list.
+- `src/main/java/example/cashcard/CashCardRepository.java`
+  - Added `PagingAndSortingRepository` to support paginated and sorted lookups.
+- `src/test/resources/data.sql`
+  - Added sample Cash Cards with IDs `99`, `100`, and `101` to verify list, paging, and sorting behavior.
+- `src/test/java/example/cashcard/CashCardApplicationTests.java`
+  - Added HTTP tests for listing Cash Cards, limiting results by page size, sorting by amount, and default pagination and sorting.
+- `src/test/java/example/cashcard/CashCardJsonTest.java`
+  - Added JSON serialization and deserialization coverage for arrays of Cash Cards.
+- `src/test/resources/example/cashcard/list.json`
+  - Added the expected JSON array fixture for Cash Card list serialization.
+- `src/test/resources/example/cashcard/single.json`
+  - Renamed expected.json file to single.json for the single Cash Card serialization fixture for clarity.
