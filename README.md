@@ -27,14 +27,16 @@ Body: None
 
 Response:
 HTTP Status:
-200 OK if the user is authorized and the Cash Card was successfully retrieved
-401 UNAUTHORIZED if the user is unauthenticated or unauthorized
-404 NOT FOUND if the user is authenticated and authorized but the Cash Card cannot be found
+200 OK if the authenticated card owner retrieves a Cash Card they own
+401 UNAUTHORIZED if credentials are missing or invalid
+403 FORBIDDEN if the authenticated user does not have the card-owner role
+404 NOT FOUND if the Cash Card does not exist or is owned by someone else
 Response Body Type: JSON
 Example Response Body:
 {
 "id": 99,
-"amount": 123.45
+"amount": 123.45,
+"owner": "sarah1"
 }
 
 Why Are API Contracts Important? 
@@ -88,7 +90,7 @@ API contracts are important because they communicate the behavior of a REST API.
 - `src/test/java/example/cashcard/CashCardApplicationTests.java`
   - Added a POST test that creates a Cash Card, follows the returned `Location`, and verifies the saved card's ID and amount.
 
-## Commit details of: SPGCS-99999: add paginated & sorted Cash Card listing GET endpoint, and it's tests
+## Commit details of: SPGCS-99999: add paginated & sorted Cash Card listing GET endpoint and its tests
 - `src/main/java/example/cashcard/CashCardController.java`
   - Added `GET /cashcards` with page and size parameters, optional sorting, and ascending amount as the default sort.
   - Returns the content of the requested page as a JSON list.
@@ -104,3 +106,61 @@ API contracts are important because they communicate the behavior of a REST API.
   - Added the expected JSON array fixture for Cash Card list serialization.
 - `src/test/resources/example/cashcard/single.json`
   - Renamed expected.json file to single.json for the single Cash Card serialization fixture for clarity.
+
+## Commit details of: add an in-memory user service for authentication and role-based access control for authorization
+- `src/main/java/example/cashcard/CashCard.java`
+  - Added `owner` to the Cash Card model so ownership is included in API JSON.
+- `src/main/resources/schema.sql` and `src/test/resources/data.sql`
+  - Added the required `OWNER` column and populated test Cash Cards for multiple owners.
+- `src/test/resources/example/cashcard/single.json` and `list.json`
+  - Updated the JSON fixtures to include each Cash Card's owner.
+- `pom.xml`
+  - Added `spring-boot-starter-security`.
+- `src/main/java/example/cashcard/SecurityConfig.java`
+  - Defined the security filter chain, HTTP Basic authentication, and a role requirement for `/cashcards/**`.
+  - Configured in-memory users through `UserDetailsService` and BCrypt password encoding; the `CARD-OWNER` role is stored as the `ROLE_CARD-OWNER` authority.
+- `src/test/java/example/cashcard/CashCardApplicationTests.java`
+  - Authenticated requests as Sarah and verified invalid credentials return `401`, a user without the card-owner role receives `403`, and another owner's card is not found (`404`).
+- `src/test/java/example/cashcard/CashCardJsonTest.java`
+  - Updated JSON serialization and deserialization assertions for the owner field.
+- `src/main/java/example/cashcard/CashCardRepository.java` and `CashCardController.java`
+  - Added owner-filtered repository queries and used the authenticated username for single-card and paginated list reads, preventing users from retrieving another owner's cards through these endpoints.
+
+#### Authentication and ownership
+All HTTP requests to `cashcards/**` endpoints are required to be authenticated using HTTP Basic Authentication security (username and password) and authorized with `CARD-OWNER` role to access the endpoints. Also, do not require CSRF security.
+
+There are many ways of providing user authentication and authorization information for a Spring Boot application using Spring Security. 
+For our tests, we'll configure a test-only service that Spring Security will use for this purpose: An InMemoryUserDetailsManager.
+Similar to how we configured an in-memory database using H2 for testing the test data, we'll configure an in-memory service with test-users to test Spring Security.
+
+- For `GET /cashcards/{id}` and `GET /cashcards`, the controller uses the authenticated username as the owner filter. A card owned by another user is treated as not found and returns `404 Not Found`; it is not included in the list response.
+
+Spring Security supports several ways to provide authentication and authorization information. This application uses `InMemoryUserDetailsManager` as a simple test service: it supplies the users and roles Spring Security needs without requiring a separate identity provider or storing user accounts in the Cash Card database. This is similar to using the H2 in-memory database to exercise Spring Data persistence in tests — The in-memory setup makes the integration easy to run, but is not intended as production user management.
+
+Spring Security also supports different authorization models. This application uses role-based access control (RBAC): users have assigned roles, and the role determines whether they may access a feature. A production user service could authenticate many users, but only users assigned the `CARD-OWNER` role should access Family Cash Cards. The role grants access to the endpoints; the owner-scoped queries then ensure a card owner can only retrieve their own cards.
+
+`SecurityConfig` connects Spring Security's request filtering, authentication, and authorization:
+- The `SecurityFilterChain` bean builds the rules applied to incoming HTTP requests. `.authorizeHttpRequests(...)` applies the rule to `/cashcards/**`, which covers the collection endpoint and individual-card endpoints. `.httpBasic(...)` turns on HTTP Basic authentication. `httpSecurity.build()` creates the filter chain Spring uses to enforce those rules before a request reaches a controller.
+- When a request arrives, Spring reads the Basic credentials and asks the configured `UserDetailsService` for that username. The `InMemoryUserDetailsManager` provides Sarah and Hank's user records from application memory; it does not read or write these accounts in the Cash Card database.
+- Spring compares the submitted password with the stored encoded password using the `PasswordEncoder` bean. This configuration uses `BCryptPasswordEncoder`; `.encode(...)` hashes each configured password when building the user records. BCrypt is a one-way password hash, not reversible encryption.
+- After successful authentication, Spring checks the user's authorities against `.hasRole("CARD-OWNER")`. Spring's `User` builder `.roles("CARD-OWNER")` creates the authority `ROLE_CARD-OWNER`; `hasRole` automatically looks for that `ROLE_`-prefixed authority. Hank has `ROLE_NON-OWNER` instead, so he can authenticate but does not have permission to use these endpoints.
+- If authentication fails (for example, an unknown username or wrong password), the request receives `401 Unauthorized`. If authentication succeeds but the role check fails, it receives `403 Forbidden`. Only a request passing both checks proceeds to the controller.
+
+The role check controls access to the endpoints; it does not by itself decide which user's records are returned. The GET handlers separately receive the authenticated `Principal` and pass `principal.getName()` to owner-filtered repository methods. This is why Sarah cannot retrieve Kumar's card even though both records exist. A card not owned by the authenticated user is returned as `404 Not Found`, avoiding disclosure that another user's card exists. The POST handler currently checks the role but saves the `owner` value from the submitted request body; it does not yet enforce that the new card's owner matches the authenticated username.
+
+CSRF protection is disabled in this configuration so the API's POST test/client can submit a request without a CSRF token. This is a deliberate setup for this API example, not a general recommendation for browser-based applications that use cookies or sessions. HTTP Basic credentials are Base64-encoded, not encrypted, so use HTTPS in any deployed environment to protect them in transit.
+
+The current in-memory accounts are for development and tests only:
+
+| Username | Password | Role | Test data |
+|---|---|---|---|
+| `sarah1` | `abc123` | `CARD-OWNER` | Owns Cash Cards `99`, `100`, and `101` |
+| `hank-owns-no-cards` | `qrs456` | `NON-OWNER` | Has no card-owner access |
+
+For example, Sarah can authenticate to read one of her cards with:
+
+```sh
+curl -u sarah1:abc123 http://localhost:8080/cashcards/99
+```
+
+`POST /cashcards` also requires the `CARD-OWNER` role. It currently persists the `owner` supplied in the request body; the controller does not yet replace or validate that value against the authenticated username. The in-memory accounts and passwords are not suitable for production; use an appropriate user-management solution and externally managed credentials before deployment.
