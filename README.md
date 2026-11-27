@@ -133,7 +133,7 @@ There are many ways of providing user authentication and authorization informati
 For our tests, we'll configure a test-only service that Spring Security will use for this purpose: An InMemoryUserDetailsManager.
 Similar to how we configured an in-memory database using H2 for testing the test data, we'll configure an in-memory service with test-users to test Spring Security.
 
-- For `GET /cashcards/{id}` and `GET /cashcards`, the controller uses the authenticated username as the owner filter. A card owned by another user is treated as not found and returns `404 Not Found`; it is not included in the list response.
+- For `GET /cashcards/{id}`, `GET /cashcards`, and `PUT /cashcards/{id}`, the controller uses the authenticated username as the owner filter. A card owned by another user is treated as not found and returns `404 Not Found`; it is not included in the list response.
 
 Spring Security supports several ways to provide authentication and authorization information. This application uses `InMemoryUserDetailsManager` as a simple test service: it supplies the users and roles Spring Security needs without requiring a separate identity provider or storing user accounts in the Cash Card database. This is similar to using the H2 in-memory database to exercise Spring Data persistence in tests — The in-memory setup makes the integration easy to run, but is not intended as production user management.
 
@@ -146,7 +146,7 @@ Spring Security also supports different authorization models. This application u
 - After successful authentication, Spring checks the user's authorities against `.hasRole("CARD-OWNER")`. Spring's `User` builder `.roles("CARD-OWNER")` creates the authority `ROLE_CARD-OWNER`; `hasRole` automatically looks for that `ROLE_`-prefixed authority. Hank has `ROLE_NON-OWNER` instead, so he can authenticate but does not have permission to use these endpoints.
 - If authentication fails (for example, an unknown username or wrong password), the request receives `401 Unauthorized`. If authentication succeeds but the role check fails, it receives `403 Forbidden`. Only a request passing both checks proceeds to the controller.
 
-The role check controls access to the endpoints; it does not by itself decide which user's records are returned. The GET handlers separately receive the authenticated `Principal` and pass `principal.getName()` to owner-filtered repository methods. This is why Sarah cannot retrieve Kumar's card even though both records exist. A card not owned by the authenticated user is returned as `404 Not Found`, avoiding disclosure that another user's card exists. The POST handler currently checks the role but saves the `owner` value from the submitted request body; it does not yet enforce that the new card's owner matches the authenticated username.
+The role check controls access to the endpoints; it does not by itself decide which user's records are returned or changed. The GET and PUT handlers separately receive the authenticated `Principal` and pass `principal.getName()` to an owner-filtered repository lookup. This is why Sarah cannot retrieve or update Kumar's card even though it exists. An unknown card and a card owned by someone else both return `404 Not Found`, avoiding disclosure that another user's card exists. The POST handler currently checks the role but saves the `owner` value from the submitted request body; it does not yet enforce that the new card's owner matches the authenticated username.
 
 CSRF protection is disabled in this configuration so the API's POST test/client can submit a request without a CSRF token. This is a deliberate setup for this API example, not a general recommendation for browser-based applications that use cookies or sessions. HTTP Basic credentials are Base64-encoded, not encrypted, so use HTTPS in any deployed environment to protect them in transit.
 
@@ -164,3 +164,16 @@ curl -u sarah1:abc123 http://localhost:8080/cashcards/99
 ```
 
 `POST /cashcards` also requires the `CARD-OWNER` role. It currently persists the `owner` supplied in the request body; the controller does not yet replace or validate that value against the authenticated username. The in-memory accounts and passwords are not suitable for production; use an appropriate user-management solution and externally managed credentials before deployment.
+
+## Commit details of: SPGCS-99999: add PUT endpoint and its tests
+- `src/main/java/example/cashcard/CashCardController.java`
+  - Added `PUT /cashcards/{requestedId}` to update the amount of an existing Cash Card.
+  - Looks up the card using both its ID and the authenticated username. If found, saves the new amount while retaining the original ID and setting the owner from the authenticated principal, then returns `204 No Content`.
+  - Returns `404 Not Found` when the ID does not exist or the card belongs to another user.
+- `src/test/java/example/cashcard/CashCardApplicationTests.java`
+  - Added tests for a successful update, an unknown ID, and an attempt to update another user's Cash Card.
+- why are we using `TestRestTemplate.exchange()`? Because there is no `TestRestTemplate.put()` method.
+- The exchange() method is a more general version of the xyzForEntity() methods we've used in other tests: exchange() requires the verb and the request entity (the body of the request) to be supplied as parameters.  Using getForEntity() as an example, you can imagine that the following two lines of code accomplish the same goal:
+`.exchange("/cashcards/99", HttpMethod.GET, new HttpEntity(null), String.class);`
+The above line is functionally equivalent to the following line:
+`.getForEntity("/cashcards/99", String.class);`
