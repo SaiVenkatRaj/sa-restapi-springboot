@@ -177,3 +177,12 @@ curl -u sarah1:abc123 http://localhost:8080/cashcards/99
 `.exchange("/cashcards/99", HttpMethod.GET, new HttpEntity(null), String.class);`
 The above line is functionally equivalent to the following line:
 `.getForEntity("/cashcards/99", String.class);`
+
+## Commit details of: SPGCS-99999: add DELETE endpoint and its tests
+- `src/main/java/example/cashcard/CashCardController.java`
+  - Added `DELETE /cashcards/{requestedId}` to delete an existing Cash Card.
+  - Looks up the card using both its ID and the authenticated username. If found, deletes the card and returns `204 No Content`.
+  - Returns `404 Not Found` when the ID does not exist or the card belongs to another user.
+- `src/test/java/example/cashcard/CashCardApplicationTests.java`
+  - Added tests for a successful deletion, an unknown ID, and an attempt to delete another user's Cash Card.
+- We have a `TestRestTemplate.delete()` convenience method we could use, but it returns Void. For a DELETE operation, we need to return a status code of `204 No Content`, so we have again chosen the generic TestRestTemplate.exchange() method which can return a ResponseEntity with status code.
